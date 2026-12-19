@@ -46,7 +46,7 @@ for CPU/RAM metrics. NVIDIA GPU/VRAM metrics additionally use the local
 Clone your GitHub repository and enter its folder:
 
 ```powershell
-git clone https://github.com/YOUR-GITHUB-NAME/YOUR-REPOSITORY.git
+git clone [https://github.com/LsLisan/Local-AI-Playground.git]
 Set-Location YOUR-REPOSITORY
 ```
 
