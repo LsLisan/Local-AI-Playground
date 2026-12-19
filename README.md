@@ -3,6 +3,23 @@
 A Python browser app for chatting with local Ollama models and building
 reusable agents. **Name: Ls Lisan** (author and maintainer).
 
+## Project architecture
+
+The project is organized by feature so related behavior stays together:
+
+- `web_app/server.py` is the HTTP entry point and connects requests to features.
+- `web_app/core/` contains shared configuration and the Ollama client.
+- `web_app/features/<feature>/service.py` contains backend logic for agents,
+  API keys, attachments, chat, metrics, and models.
+- `web_app/static/app.js` initializes the browser app. Shared browser state,
+  DOM access, and HTTP helpers live in `static/core/`; UI behavior lives in
+  `static/features/`.
+- `web_app/tests/test_server.py` groups focused tests by feature.
+
+When adding functionality, put its backend logic in a dedicated feature
+service and its browser behavior in a matching feature module. Keep shared
+utilities in `core/`, and leave routing and startup wiring in the entry points.
+
 ## Requirements
 
 - Python 3.9 or newer
@@ -72,6 +89,45 @@ on this computer and are not sent to Ollama.
 The app connects to Ollama at `http://127.0.0.1:11434` and listens only on your
 computer. If Ollama is not already running, start it before chatting. To use a
 different Ollama endpoint, set `OLLAMA_BASE_URL` before starting the app.
+
+## Local API key
+
+Open **API settings** in the top bar and generate a key. The key is shown once;
+the app stores only its SHA-256 hash in `web_app/data/api_key.json`, which is
+excluded from Git. If you lose the key, generate a replacement to invalidate
+the old one, or revoke it to disable API access.
+
+Use the key as a Bearer token with `POST /api/v1/chat`. This example works with
+Python 3.9+ and the local app running:
+
+```python
+import json
+from urllib.request import Request, urlopen
+
+api_key = "PASTE_YOUR_LOCAL_KEY_HERE"
+payload = {
+    "agent_id": "general",
+    "model": "qwen3.5:4b",
+    "messages": [{"role": "user", "content": "Hello from my API client"}],
+}
+request = Request(
+    "http://127.0.0.1:7860/api/v1/chat",
+    data=json.dumps(payload).encode("utf-8"),
+    headers={
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    },
+)
+with urlopen(request) as response:
+    print(json.load(response))
+```
+
+The response is JSON containing `text` and `model`. The endpoint accepts the
+same `agent_id`, `model`, and `messages` fields as the browser chat API. The
+browser UI itself continues to work without a key. If you start the app on a
+different port, update the URL in the example. This is a local learning API,
+not an HTTPS or network-accessible service; do not share the key or expose the
+app to your network.
 
 ## Attachments and model capabilities
 
