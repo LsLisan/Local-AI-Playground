@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111312">
+    <meta name="author" content="Ls Lisan">
+    <title>Local Agent Studio</title>
+    <link rel="stylesheet" href="/static/style.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside id="sidebar" class="sidebar">
+        <a class="brand" href="/" aria-label="Local Agent Studio home">
+          <span class="brand-mark">L</span>
+          <span><strong>Local Agent</strong><small>STUDIO</small></span>
+        </a>
+
+        <div class="section-label">YOUR WORKSPACE</div>
+        <label class="field-label" for="agent-select">Active agent</label>
+        <select id="agent-select" aria-label="Active agent"></select>
+        <button id="new-agent" class="button button-secondary full-width" type="button">+ Create agent</button>
+
+        <div class="connection-card">
+          <span id="connection-dot" class="status-dot"></span>
+          <div>
+            <strong id="connection-title">Checking Ollama</strong>
+            <small id="connection-detail">Local model service</small>
+          </div>
+        </div>
+        <section class="resource-monitor" aria-labelledby="resource-heading">
+          <div class="resource-header">
+            <h2 id="resource-heading">System usage</h2>
+            <span id="resource-status" class="resource-status">Checking</span>
+          </div>
+          <div class="resource-item">
+            <div class="resource-line"><span>CPU</span><strong id="cpu-usage">--</strong></div>
+            <div id="cpu-track" class="resource-track" role="progressbar" aria-label="CPU usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="cpu-meter"></span></div>
+          </div>
+          <div class="resource-item">
+            <div class="resource-line"><span>GPU</span><strong id="gpu-usage">--</strong></div>
+            <small id="gpu-name" class="resource-device">Detecting GPU...</small>
+            <div id="gpu-track" class="resource-track" role="progressbar" aria-label="GPU usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="gpu-meter"></span></div>
+          </div>
+          <div class="resource-item">
+            <div class="resource-line"><span>RAM</span><strong id="ram-usage">--</strong></div>
+            <div id="ram-track" class="resource-track" role="progressbar" aria-label="RAM usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="ram-meter"></span></div>
+          </div>
+          <div class="resource-item">
+            <div class="resource-line"><span>VRAM</span><strong id="vram-usage">--</strong></div>
+            <div id="vram-track" class="resource-track" role="progressbar" aria-label="VRAM usage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="vram-meter"></span></div>
+          </div>
+          <p id="resource-detail" class="resource-detail">Reading local hardware metrics...</p>
+        </section>
+        <p class="privacy-note">Your prompts stay on this computer and go to your local Ollama service.</p>
+        <div class="sidebar-footer">LOCAL FIRST <span>v1.0</span></div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <div class="eyebrow">LOCAL WORKSPACE / CHAT</div>
+            <h1 id="page-title">Chat with your agent</h1>
+          </div>
+          <div class="topbar-actions">
+            <div class="layout-controls" aria-label="Panel visibility">
+              <button id="toggle-sidebar" class="layout-toggle" type="button" aria-controls="sidebar" aria-expanded="true">Hide workspace</button>
+              <button id="toggle-agent-panel" class="layout-toggle" type="button" aria-controls="agent-panel" aria-expanded="true">Hide settings</button>
+            </div>
+            <div class="model-control">
+              <label class="visually-hidden" for="model-select">Choose a local model</label>
+              <select id="model-select" aria-label="Choose a local model">
+                <option value="">Loading local models...</option>
+              </select>
+              <button id="refresh-models" class="refresh-models" type="button" aria-label="Refresh local models" title="Refresh local models">↻</button>
+            </div>
+          </div>
+        </header>
+
+        <div class="workspace-grid">
+          <section class="chat-panel" aria-label="Chat">
+            <div id="chat-messages" class="chat-messages" aria-live="polite">
+              <div class="welcome-card">
+                <span class="welcome-icon">L</span>
+                <h2>Make it your own.</h2>
+                <p>Chat with a local model, shape an agent's behavior, and give it skills you control.</p>
+                <span class="welcome-hint">Start by sending a message below.</span>
+              </div>
+            </div>
+            <form id="chat-form" class="composer">
+              <label class="visually-hidden" for="message-input">Your message</label>
+              <textarea id="message-input" rows="2" maxlength="100000" placeholder="Message your agent..."></textarea>
+              <div id="attachment-list" class="attachment-list" aria-live="polite"></div>
+              <div class="composer-tools">
+                <input id="file-input" type="file" hidden multiple
+                  accept="image/*,video/*,audio/wav,.txt,.md,.csv,.json,.py,.js,.ts,.html,.css,.xml,.yaml,.yml,.toml,.log,.ini,.sql,.sh,.ps1,.pdf,.docx">
+                <button id="attach-button" class="button button-secondary attach-button" type="button">Attach files</button>
+                <span id="attachment-hint" class="attachment-hint">Text/PDF/DOCX work with any model; images/video need vision; WAV needs audio.</span>
+              </div>
+              <div class="composer-bottom">
+                <span>ENTER to send <span class="muted">/ SHIFT + ENTER for a new line</span></span>
+                <button id="send-button" class="button button-primary" type="submit">Send <span aria-hidden="true">↗</span></button>
+              </div>
+            </form>
+          </section>
+
+          <aside id="agent-panel" class="agent-panel" aria-label="Agent settings">
+            <div class="panel-heading">
+              <div>
+                <div class="eyebrow">CONFIGURATION</div>
+                <h2>Agent setup</h2>
+              </div>
+              <span class="panel-icon" aria-hidden="true">✳</span>
+            </div>
+            <p class="panel-description">Define how your agent thinks and which skills it can use.</p>
+
+            <label class="field-label" for="agent-name">Name</label>
+            <input id="agent-name" type="text" maxlength="80" placeholder="e.g. Writing partner">
+
+            <label class="field-label instructions-label" for="agent-instructions">Instructions</label>
+            <textarea id="agent-instructions" class="instructions-input" rows="7" maxlength="20000" placeholder="Describe the agent's role, tone, and goals..."></textarea>
+
+            <div class="skills-heading">
+              <div>
+                <span class="field-label">Skills</span>
+                <p>Private to this agent</p>
+              </div>
+              <div class="skills-tools">
+                <button id="refresh-skills" class="refresh-skills" type="button" aria-label="Refresh this agent's skills">Refresh</button>
+                <span id="skill-count" class="count-badge">0</span>
+              </div>
+            </div>
+            <div id="skills-list" class="skills-list"></div>
+            <p id="skills-hint" class="skills-hint"></p>
+
+            <div id="save-status" class="save-status" role="status"></div>
+            <button id="save-agent" class="button button-primary save-button" type="button">Save agent <span aria-hidden="true">→</span></button>
+          </aside>
+        </div>
+        <div id="toast" class="toast" role="alert"></div>
+      </main>
+    </div>
+    <script src="/static/app.js" defer></script>
+  </body>
+</html>
