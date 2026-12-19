@@ -64,6 +64,7 @@
           </div>
           <div class="topbar-actions">
             <div class="layout-controls" aria-label="Panel visibility">
+              <button id="open-api-settings" class="layout-toggle" type="button" aria-haspopup="dialog">API settings</button>
               <button id="toggle-sidebar" class="layout-toggle" type="button" aria-controls="sidebar" aria-expanded="true">Hide workspace</button>
               <button id="toggle-agent-panel" class="layout-toggle" type="button" aria-controls="agent-panel" aria-expanded="true">Hide settings</button>
             </div>
@@ -140,6 +141,40 @@
         <div id="toast" class="toast" role="alert"></div>
       </main>
     </div>
-    <script src="/static/app.js" defer></script>
+    <dialog id="api-settings-dialog" class="settings-dialog" aria-labelledby="api-settings-title">
+      <div class="settings-dialog-heading">
+        <div>
+          <div class="eyebrow">LOCAL API</div>
+          <h2 id="api-settings-title">API key settings</h2>
+        </div>
+        <button id="close-api-settings" class="dialog-close" type="button" aria-label="Close settings">×</button>
+      </div>
+      <p class="settings-description">Create a key for learning how clients authenticate to your local chat API. The key is shown once and only its hash is saved on this computer.</p>
+      <p id="api-key-status" class="api-key-status" role="status">Check whether a key exists.</p>
+      <div id="api-key-display" class="api-key-display" hidden>
+        <label class="field-label" for="api-key-value">Your new key — copy it now</label>
+        <div class="api-key-copy-row">
+          <input id="api-key-value" type="text" readonly autocomplete="off" spellcheck="false">
+          <button id="copy-api-key" class="button button-secondary" type="button">Copy</button>
+        </div>
+        <p class="api-key-warning">This key will not be shown again after you close this panel. If you lose it, generate a replacement.</p>
+      </div>
+      <div class="api-key-actions">
+        <button id="generate-api-key" class="button button-primary" type="button">Generate local API key</button>
+        <button id="revoke-api-key" class="button button-secondary" type="button" hidden>Revoke key</button>
+      </div>
+      <section class="api-example" aria-labelledby="api-example-title">
+        <h3 id="api-example-title">Make an authenticated request</h3>
+        <p>Send the key in the <code>Authorization</code> header to use this endpoint:</p>
+        <pre><code>POST http://127.0.0.1:7860/api/v1/chat
+Authorization: Bearer YOUR_KEY
+Content-Type: application/json
+
+{"agent_id":"general","model":"qwen3.5:4b","messages":[{"role":"user","content":"Hello"}]}</code></pre>
+        <p>Replace the agent and model with ones in your workspace, and update the port if you changed it. The response includes <code>text</code> and <code>model</code>.</p>
+      </section>
+      <p class="local-key-note">This app listens only on this computer. Do not share your key or expose this local HTTP API to a network.</p>
+    </dialog>
+    <script type="module" src="/static/app.js"></script>
   </body>
 </html>
