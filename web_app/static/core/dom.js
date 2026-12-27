@@ -45,6 +45,8 @@ export const elements = {
   connectionDetail: document.querySelector("#connection-detail"),
   modelSelect: document.querySelector("#model-select"),
   refreshModels: document.querySelector("#refresh-models"),
+  modelStatus: document.querySelector("#model-status"),
+  modelToggle: document.querySelector("#model-toggle"),
   fileInput: document.querySelector("#file-input"),
   attachButton: document.querySelector("#attach-button"),
   attachmentList: document.querySelector("#attachment-list"),

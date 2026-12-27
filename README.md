@@ -89,7 +89,7 @@ Windows, use `py -3 -m pip install -r requirements.txt` and
 | --- | --- |
 | Left workspace | Choose or create an agent, see Ollama connection status, and monitor local system usage |
 | Top bar | Choose an installed model, refresh the model list, toggle either side panel, or open API settings |
-| Chat | Send messages, view the current conversation, and attach supported files |
+| Chat | Send messages, see responses as they are generated, copy code blocks, and attach supported files |
 | Agent setup | Edit an agent's name and instructions, select its private skills, and save changes |
 
 ### Models and panels
@@ -97,7 +97,10 @@ Windows, use `py -3 -m pip install -r requirements.txt` and
 The model menu lists models currently installed in the local Ollama instance.
 Choose a model to use it immediately; the selection is remembered in this
 browser. After installing another model, use the refresh button beside the
-menu. You can also list installed models with `ollama list`.
+menu. The **Start model** button toggles to **Stop model** when the selected
+model is loaded. Starting keeps it in memory until you stop it; stopping
+unloads it to free memory. The top bar also shows whether the selected model
+is currently running. You can also list installed models with `ollama list`.
 
 **Hide workspace** and **Hide settings** independently show and hide the left
 workspace and right agent-setup panels. Their preferences are remembered in
@@ -200,8 +203,12 @@ Do not share the key or expose the app to your network.
 | `GET /api/agents` | List agent profiles | No |
 | `GET /api/skills?agent_id=<id>` | List Markdown skills for one agent | No |
 | `GET /api/metrics` | Read local system metrics | No |
+| `GET /api/models/status` | List models currently loaded in memory | No |
 | `POST /api/agents` | Create or update an agent | No |
-| `POST /api/chat` | Browser chat request | No |
+| `POST /api/chat/stream` | Streaming browser chat request | No |
+| `POST /api/chat` | Non-streaming chat request | No |
+| `POST /api/models/start` | Load a selected model and keep it resident | No |
+| `POST /api/models/stop` | Unload a selected model | No |
 | `POST /api/v1/chat` | Client chat request | Bearer API key |
 | `POST /api/transcribe` | Transcribe supported WAV audio | No |
 | `POST /api/extract` | Extract text from PDF or DOCX | No |

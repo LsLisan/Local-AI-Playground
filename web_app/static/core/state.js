@@ -15,6 +15,7 @@ export const state = {
   agents: [],
   skills: [],
   models: [],
+  runningModels: [],
   model: null,
   activeId: null,
   messagesByAgent: new Map(),
