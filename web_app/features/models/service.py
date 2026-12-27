@@ -43,6 +43,18 @@ def available_models() -> list[dict[str, Any]]:
     return parse_local_models(ollama.request("/api/tags"))
 
 
+def running_models() -> list[str]:
+    response = ollama.request("/api/ps")
+    models = response.get("models")
+    if not isinstance(models, list):
+        raise RuntimeError("Ollama returned an invalid running model list.")
+    return [
+        model["name"]
+        for model in models
+        if isinstance(model, dict) and isinstance(model.get("name"), str)
+    ]
+
+
 def validate_available_model(model_name: str) -> dict[str, Any]:
     model_name = validate_name(model_name)
     selected_model = next(
@@ -54,3 +66,23 @@ def validate_available_model(model_name: str) -> dict[str, Any]:
             "That model is no longer installed. Refresh the model list and choose another."
         )
     return selected_model
+
+
+def start_model(model_name: str) -> None:
+    selected_model = validate_available_model(model_name)
+    response = ollama.request(
+        "/api/generate",
+        {"model": selected_model["name"], "stream": False, "keep_alive": -1},
+    )
+    if isinstance(response.get("error"), str):
+        raise RuntimeError(response["error"])
+
+
+def stop_model(model_name: str) -> None:
+    selected_model = validate_available_model(model_name)
+    response = ollama.request(
+        "/api/generate",
+        {"model": selected_model["name"], "stream": False, "keep_alive": 0},
+    )
+    if isinstance(response.get("error"), str):
+        raise RuntimeError(response["error"])
