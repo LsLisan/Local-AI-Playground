@@ -1,6 +1,6 @@
 import base64
 import binascii
-from typing import Any
+from typing import Any, Iterator
 
 from web_app.core import ollama
 from web_app.features.agents import service as agent_service
@@ -102,3 +102,33 @@ def generate_response(
         "text": message["content"],
         "model": model_response.get("model", selected_model["name"]),
     }
+
+
+def generate_response_stream(
+    agent_id: str, model_name: str, raw_messages: Any
+) -> Iterator[dict[str, Any]]:
+    agent = next(
+        (item for item in agent_service.load_agents() if item["id"] == agent_id),
+        None,
+    )
+    if agent is None:
+        raise ValueError("Agent not found. Refresh and try again.")
+
+    messages = validate_messages(raw_messages)
+    selected_model = models.validate_available_model(model_name)
+    if (
+        any(message.get("images") for message in messages)
+        and "vision" not in selected_model["capabilities"]
+    ):
+        raise ValueError("The selected model does not support image input.")
+    return ollama.stream_request(
+        "/api/chat",
+        {
+            "model": selected_model["name"],
+            "stream": True,
+            "messages": [
+                {"role": "system", "content": agent_service.build_system_prompt(agent)},
+                *messages,
+            ],
+        },
+    )

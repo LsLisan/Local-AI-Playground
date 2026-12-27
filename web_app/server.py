@@ -29,6 +29,8 @@ class StudioHandler(BaseHTTPRequestHandler):
             self._handle_api(self._get_skills)
         elif path == "/api/models":
             self._handle_api(self._get_models)
+        elif path == "/api/models/status":
+            self._handle_api(self._get_model_status)
         elif path == "/api/metrics":
             self._handle_api(self._get_metrics)
         elif path in {"/", "/index.html"}:
@@ -44,6 +46,12 @@ class StudioHandler(BaseHTTPRequestHandler):
             self._handle_api(self._generate_api_key)
         elif path == "/api/v1/chat":
             self._handle_api(self._authenticated_chat)
+        elif path == "/api/chat/stream":
+            self._handle_api(self._stream_chat)
+        elif path == "/api/models/start":
+            self._handle_api(self._start_model)
+        elif path == "/api/models/stop":
+            self._handle_api(self._stop_model)
         elif path == "/api/agents":
             self._handle_api(self._save_agent)
         elif path == "/api/chat":
@@ -139,9 +147,29 @@ class StudioHandler(BaseHTTPRequestHandler):
             200,
             {
                 "models": models.available_models(),
+                "running_models": models.running_models(),
                 "default": config.DEFAULT_MODEL,
             },
         )
+
+    def _get_model_status(self) -> None:
+        self._send_json(200, {"running_models": models.running_models()})
+
+    def _start_model(self) -> None:
+        payload = self._read_json()
+        model_name = payload.get("model")
+        if not isinstance(model_name, str):
+            raise ValueError("Choose a model before starting it.")
+        models.start_model(model_name)
+        self._send_json(200, {"model": model_name, "running": True})
+
+    def _stop_model(self) -> None:
+        payload = self._read_json()
+        model_name = payload.get("model")
+        if not isinstance(model_name, str):
+            raise ValueError("Choose a model before stopping it.")
+        models.stop_model(model_name)
+        self._send_json(200, {"model": model_name, "running": False})
 
     def _get_metrics(self) -> None:
         self._send_json(200, metrics.read_system_metrics())
@@ -157,6 +185,47 @@ class StudioHandler(BaseHTTPRequestHandler):
         model_name = payload.get("model", config.DEFAULT_MODEL)
         response = chat.generate_response(agent_id, model_name, payload.get("messages"))
         self._send_json(200, response)
+
+    def _stream_chat(self) -> None:
+        payload = self._read_json()
+        agent_id = payload.get("agent_id")
+        if not isinstance(agent_id, str):
+            raise ValueError("Choose an agent before starting a chat.")
+        model_name = payload.get("model", config.DEFAULT_MODEL)
+        chunks = chat.generate_response_stream(
+            agent_id, model_name, payload.get("messages")
+        )
+
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "close")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        iterator = iter(chunks)
+        while True:
+            try:
+                chunk = next(iterator)
+            except StopIteration:
+                break
+            except (OSError, RuntimeError, ValueError) as error:
+                self._send_stream_event({"error": str(error)})
+                break
+            if isinstance(chunk.get("message"), dict):
+                text = chunk["message"].get("content")
+                if isinstance(text, str) and text:
+                    self._send_stream_event({"text": text})
+            if chunk.get("done") is True:
+                self._send_stream_event(
+                    {"done": True, "model": chunk.get("model")}
+                )
+                break
+        self.close_connection = True
+
+    def _send_stream_event(self, payload: dict[str, Any]) -> None:
+        content = json.dumps(payload, ensure_ascii=False).encode("utf-8") + b"\n"
+        self.wfile.write(content)
+        self.wfile.flush()
 
     def _transcribe_audio(self) -> None:
         result = attachments.transcribe_audio(self._read_json())

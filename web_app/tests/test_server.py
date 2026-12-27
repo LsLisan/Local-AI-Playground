@@ -18,6 +18,31 @@ from web_app.features.metrics import service as metrics_service
 from web_app.features.models import service as model_service
 
 
+class OllamaStreamingTests(unittest.TestCase):
+    def test_stream_request_posts_streaming_chat_and_reads_ndjson(self) -> None:
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.__iter__.return_value = iter(
+            [
+                b'{"message":{"content":"Hello"}}\n',
+                b'{"done":true,"model":"test-model"}\n',
+            ]
+        )
+        payload = {"model": "test-model", "stream": True, "messages": []}
+        with patch.object(ollama, "urlopen", return_value=response) as urlopen:
+            chunks = list(ollama.stream_request("/api/chat", payload))
+
+        request = urlopen.call_args.args[0]
+        self.assertEqual(json.loads(request.data), payload)
+        self.assertEqual(
+            chunks,
+            [
+                {"message": {"content": "Hello"}},
+                {"done": True, "model": "test-model"},
+            ],
+        )
+
+
 class AgentStorageTests(unittest.TestCase):
     def test_missing_profiles_create_a_separate_default_agent_file(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -465,6 +490,126 @@ class ModelSelectionTests(unittest.TestCase):
         self.assertEqual(requests[0][1]["messages"][-1]["images"], ["AQID"])
         handler._send_json.assert_called_once_with(
             200, {"text": "A test image.", "model": "vision-model"}
+        )
+
+    def test_browser_chat_stream_sends_text_and_completion_events(self) -> None:
+        handler = object.__new__(server.StudioHandler)
+        handler._read_json = Mock(
+            return_value={
+                "agent_id": "general",
+                "model": "test-model",
+                "messages": [{"role": "user", "content": "Hello"}],
+            }
+        )
+        handler.send_response = Mock()
+        handler.send_header = Mock()
+        handler.end_headers = Mock()
+        handler.wfile = Mock()
+        handler._send_stream_event = Mock()
+        handler.close_connection = False
+        chunks = iter(
+            [
+                {"message": {"content": "Hello"}},
+                {"done": True, "model": "test-model"},
+            ]
+        )
+        with patch.object(chat_service, "generate_response_stream", return_value=chunks):
+            handler._stream_chat()
+
+        handler.send_response.assert_called_once_with(200)
+        self.assertEqual(
+            handler._send_stream_event.call_args_list,
+            [
+                unittest.mock.call({"text": "Hello"}),
+                unittest.mock.call({"done": True, "model": "test-model"}),
+            ],
+        )
+        self.assertTrue(handler.close_connection)
+
+
+class ModelLifecycleTests(unittest.TestCase):
+    def test_running_models_lists_loaded_model_names(self) -> None:
+        with patch.object(
+            ollama,
+            "request",
+            return_value={
+                "models": [{"name": "qwen3.5:4b"}, {"model": "other", "name": "other"}]
+            },
+        ):
+            running = model_service.running_models()
+
+        self.assertEqual(running, ["qwen3.5:4b", "other"])
+
+    def test_start_model_keeps_the_selected_model_loaded(self) -> None:
+        with (
+            patch.object(
+                model_service,
+                "validate_available_model",
+                return_value={"name": "qwen3.5:4b"},
+            ),
+            patch.object(ollama, "request", return_value={}) as request,
+        ):
+            model_service.start_model("qwen3.5:4b")
+
+        request.assert_called_once_with(
+            "/api/generate",
+            {"model": "qwen3.5:4b", "stream": False, "keep_alive": -1},
+        )
+
+    def test_stop_model_unloads_the_selected_model(self) -> None:
+        with (
+            patch.object(
+                model_service,
+                "validate_available_model",
+                return_value={"name": "qwen3.5:4b"},
+            ),
+            patch.object(ollama, "request", return_value={}) as request,
+        ):
+            model_service.stop_model("qwen3.5:4b")
+
+        request.assert_called_once_with(
+            "/api/generate",
+            {"model": "qwen3.5:4b", "stream": False, "keep_alive": 0},
+        )
+
+    def test_post_route_starts_selected_model(self) -> None:
+        handler = object.__new__(server.StudioHandler)
+        handler.path = "/api/models/start"
+        handler._read_json = Mock(return_value={"model": "qwen3.5:4b"})
+        handler._send_json = Mock()
+        handler._handle_api = lambda action: action()
+        with patch.object(model_service, "start_model") as start_model:
+            handler.do_POST()
+
+        start_model.assert_called_once_with("qwen3.5:4b")
+        handler._send_json.assert_called_once_with(
+            200, {"model": "qwen3.5:4b", "running": True}
+        )
+
+    def test_post_route_stops_selected_model(self) -> None:
+        handler = object.__new__(server.StudioHandler)
+        handler.path = "/api/models/stop"
+        handler._read_json = Mock(return_value={"model": "qwen3.5:4b"})
+        handler._send_json = Mock()
+        handler._handle_api = lambda action: action()
+        with patch.object(model_service, "stop_model") as stop_model:
+            handler.do_POST()
+
+        stop_model.assert_called_once_with("qwen3.5:4b")
+        handler._send_json.assert_called_once_with(
+            200, {"model": "qwen3.5:4b", "running": False}
+        )
+
+    def test_model_status_route_lists_running_models(self) -> None:
+        handler = object.__new__(server.StudioHandler)
+        handler.path = "/api/models/status"
+        handler._send_json = Mock()
+        handler._handle_api = lambda action: action()
+        with patch.object(model_service, "running_models", return_value=["model-a"]):
+            handler.do_GET()
+
+        handler._send_json.assert_called_once_with(
+            200, {"running_models": ["model-a"]}
         )
 
 
